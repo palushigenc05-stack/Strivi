@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Strivi</title>
+<meta name="theme-color" content="#1f4d3a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Strivi">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map"></div>
+<main id="panel">
+  <header>
+    <h1>Strivi</h1>
+    <button id="btnSettings" type="button">Réglages</button>
+  </header>
+
+  <section id="settings" hidden>
+    <label for="key">Clé openrouteservice (gratuite)</label>
+    <input id="key" type="password" autocomplete="off" placeholder="Colle ta clé ici">
+    <p class="hint"><a href="https://account.heigit.org" target="_blank" rel="noopener">Créer une clé sur account.heigit.org</a>. Elle reste sur cet appareil.</p>
+    <label for="pace">Ton allure (minutes:secondes par km)</label>
+    <input id="pace" type="text" inputmode="numeric" value="5:30">
+    <button id="btnSave" type="button" class="secondary">Enregistrer</button>
+  </section>
+
+  <section id="form">
+    <div class="seg" id="type" role="group" aria-label="Type de parcours">
+      <button type="button" data-v="loop" class="on">Boucle</button>
+      <button type="button" data-v="oneway">Aller simple</button>
+      <button type="button" data-v="outback">Aller-retour</button>
+    </div>
+
+    <label for="dist">Distance : <output id="distOut">10</output> km</label>
+    <input id="dist" type="range" min="3" max="30" step="0.5" value="10">
+
+    <span class="label">Relief</span>
+    <div class="seg" id="relief" role="group" aria-label="Relief">
+      <button type="button" data-v="any" class="on">Libre</button>
+      <button type="button" data-v="flat">Plat</button>
+      <button type="button" data-v="rolling">Vallonné</button>
+      <button type="button" data-v="hilly">Montagneux</button>
+    </div>
+
+    <p id="help" class="hint">Touche la carte pour placer le départ.</p>
+    <button id="btnReset" type="button" class="link" hidden>Effacer les points</button>
+    <button id="btnGo" type="button" class="primary">Trouver des parcours</button>
+    <p id="status" role="status"></p>
+  </section>
+
+  <section id="results"></section>
+</main>
+<script src="leaflet.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
