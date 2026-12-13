@@ -7,11 +7,11 @@
 <meta name="theme-color" content="#ffcc00">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Strivi">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest?v=7">
+<link rel="apple-touch-icon" href="logo-180.png?v=7">
+<link rel="icon" href="logo-192.png?v=7">
 <link rel="stylesheet" href="leaflet.css">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <div id="map"></div>
@@ -58,6 +58,7 @@
   </section>
 
   <p id="status" role="status"></p>
+  <p class="version">Version 7</p>
 </main>
 
 <div id="copy" hidden>
@@ -87,8 +88,9 @@
 </div>
 
 <script src="leaflet.js"></script>
-<script src="core.js"></script>
-<script src="app.js"></script>
-<script src="copy.js"></script>
+<script>window.onerror = (m, f, l) => { const s = document.getElementById('status'); s.textContent = 'Erreur : ' + m + ' (' + String(f).split('/').pop() + ' ' + l + ')'; s.className = 'error'; };</script>
+<script src="core.js?v=7"></script>
+<script src="app.js?v=7"></script>
+<script src="copy.js?v=7"></script>
 </body>
 </html>

@@ -75,3 +75,4 @@ body.copying #panel,body.copying .bubble{display:none}
 .dot{width:22px;height:22px;border-radius:50%;background:var(--ink);color:#fff;border:2px solid #fff;font:700 12px/18px var(--num);text-align:center}
 .dot.now{background:var(--sign);color:var(--ink);border-color:var(--ink);transform:scale(1.6)}
 .dot.before{background:#fff;color:var(--ink);border-color:var(--ink)}
+.version{margin:6px 0 0;font-size:10px;color:var(--muted);text-align:right}
