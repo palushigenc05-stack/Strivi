@@ -125,70 +125,24 @@
     if (!found.length && failure) throw failure;
     return found;
   }
-  function cumulative(coords) {
-    const out = [0];
-    for (let i = 1; i < coords.length; i++) out.push(out[i - 1] + meters(coords[i - 1], coords[i]));
-    return out;
-  }
-  function bearing(a, b) {
-    const y = Math.sin(rad(b[0] - a[0])) * Math.cos(rad(b[1]));
-    const x = Math.cos(rad(a[1])) * Math.sin(rad(b[1])) - Math.sin(rad(a[1])) * Math.cos(rad(b[1])) * Math.cos(rad(b[0] - a[0]));
-    return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
-  }
-  const angle = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
-
-  /* Types d'openrouteservice : 0/1 gauche/droite, 2/3 serré, 4/5 léger, 9 demi-tour, 12/13 rester */
-  const SWAP = { 0: 1, 1: 0, 2: 3, 3: 2, 4: 5, 5: 4, 12: 13, 13: 12 };
-  const mirrored = (turns, total) => turns.map(t => ({ at: total - t.at, type: SWAP[t.type] ?? t.type })).reverse();
-
-  function reverseRoute(r) {
-    const total = length(r.coords);
-    return { ...r, coords: r.coords.slice().reverse(), turns: mirrored(r.turns || [], total), alts: (r.alts || []).slice().reverse() };
-  }
-  function outAndBack(r, half) {
-    const out = half && length(r.coords) > half ? cut(r.coords, half) : r.coords;
-    const d = length(out), turns = (r.turns || []).filter(t => t.at < d - 15);
-    return { ...r, coords: mirror(out), turns: turns.concat({ at: d, type: 9 }, mirrored(turns, 2 * d)) };
-  }
-  const isLoop = coords => meters(coords[0], coords[coords.length - 1]) < 60;
-
-  /* Projections de la position sur chaque segment du parcours */
-  function projections(coords, cum, p) {
-    const kx = 111320 * Math.cos(rad(p[1])), ky = 110540, out = [];
-    for (let i = 0; i < coords.length - 1; i++) {
-      const ax = (coords[i][0] - p[0]) * kx, ay = (coords[i][1] - p[1]) * ky;
-      const bx = (coords[i + 1][0] - p[0]) * kx, by = (coords[i + 1][1] - p[1]) * ky;
-      const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
-      const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
-      out.push({ i, at: cum[i] + t * (cum[i + 1] - cum[i]), off: Math.hypot(ax + t * dx, ay + t * dy),
-        point: [coords[i][0] + t * (coords[i + 1][0] - coords[i][0]), coords[i][1] + t * (coords[i + 1][1] - coords[i][1])] });
+  /* Lien Plans : des étapes régulières le long du tracé, en nombre pair pour garder le point du milieu */
+  function plansUrl(coords, max = 12) {
+    const total = length(coords);
+    const parts = Math.min(max, Math.max(6, 2 * Math.round(total / 1600)));
+    const stops = [];
+    let done = 0, next = 1;
+    for (let i = 1; i < coords.length && next < parts; i++) {
+      const a = coords[i - 1], b = coords[i], d = meters(a, b);
+      while (next < parts && done + d >= total * next / parts) {
+        const t = d ? (total * next / parts - done) / d : 0;
+        stops.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
+        next++;
+      }
+      done += d;
     }
-    return out;
-  }
-  /* Choisit la projection cohérente avec l'avancement : utile quand le parcours repasse au même endroit */
-  function locate(coords, cum, p, { last = 0, expected = last, heading = null } = {}) {
-    const all = projections(coords, cum, p);
-    const cost = c => c.off + Math.abs(c.at - expected) * 0.05 +
-      (heading !== null && angle(bearing(coords[c.i], coords[c.i + 1]), heading) > 100 ? 25 : 0);
-    const best = list => list.reduce((a, b) => cost(b) < cost(a) ? b : a);
-    const near = all.filter(c => c.at >= last - 80 && c.at <= Math.max(last, expected) + 300);
-    let found = near.length ? best(near) : best(all);
-    if (found.off > 40) {
-      const anywhere = best(all);
-      if (anywhere.off <= 25) found = anywhere;
-    }
-    return found;
-  }
-  /* Fait commencer une boucle au point le plus proche du coureur */
-  function rotateLoop(r, p) {
-    const cum = cumulative(r.coords), total = cum[cum.length - 1];
-    const hit = projections(r.coords, cum, p).reduce((a, b) => b.off < a.off ? b : a);
-    if (hit.off > 200 || hit.at < 20 || hit.at > total - 20) return r;
-    const coords = [hit.point, ...r.coords.slice(hit.i + 1), ...r.coords.slice(1, hit.i + 1), hit.point];
-    const turns = (r.turns || []).map(t => ({ ...t, at: (t.at - hit.at + total) % total })).sort((a, b) => a.at - b.at);
-    const k = Math.round(hit.at / total * ((r.alts || []).length - 1));
-    const alts = (r.alts || []).length ? r.alts.slice(k).concat(r.alts.slice(0, k)) : [];
-    return { ...r, coords, turns, alts };
+    const at = p => p[1].toFixed(5) + ',' + p[0].toFixed(5);
+    return 'https://maps.apple.com/directions?' + stops.map(p => 'waypoint=' + at(p)).join('&') +
+      '&destination=' + at(coords[coords.length - 1]) + '&mode=walking';
   }
 
   function gpx(name, coords, alts) {
@@ -198,6 +152,6 @@
     }).join('\n');
     return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Strivi" xmlns="http://www.topografix.com/GPX/1/1">\n<trk><name>${name}</name><trkseg>\n${pts}\n</trkseg></trk>\n</gpx>\n`;
   }
-  const api = { meters, length, cut, mirror, ascent, destination, viaPoint, toLV95, sample, mainRoadShare, relief, difficulty, score, offBy, distinct, calibrate, gpx, cumulative, bearing, angle, reverseRoute, outAndBack, isLoop, locate, rotateLoop };
+  const api = { meters, length, cut, mirror, ascent, destination, viaPoint, toLV95, sample, mainRoadShare, relief, difficulty, score, offBy, distinct, calibrate, gpx, plansUrl };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);
