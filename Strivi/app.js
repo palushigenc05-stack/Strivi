@@ -70,7 +70,7 @@
   }
 
   map.on('click', e => {
-    if (busy) return;
+    if (busy || window.Run.active()) return;
     const p = [e.latlng.lng, e.latlng.lat];
     if (!start || type === 'loop') start = p; else end = p;
     showForm();
@@ -100,7 +100,7 @@
   segment('relief', v => { wanted = v; });
 
   async function request(coordinates, roundTrip) {
-    const body = { coordinates, elevation: true, instructions: false, extra_info: ['waytype'], options: { avoid_features: ['ferries', 'steps'] } };
+    const body = { coordinates, elevation: true, instructions: true, extra_info: ['waytype'], options: { avoid_features: ['ferries', 'steps'] } };
     if (roundTrip) body.options.round_trip = roundTrip;
     const res = await fetch(ORS, { method: 'POST', headers: { Authorization: key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     if (!res.ok) {
@@ -117,7 +117,10 @@
       throw err;
     }
     const f = (await res.json()).features[0];
-    return { coords: f.geometry.coordinates, main: C.mainRoadShare(f.properties.extras) };
+    const coords = f.geometry.coordinates, cum = C.cumulative(coords);
+    const turns = (f.properties.segments || []).flatMap(s => s.steps || [])
+      .filter(s => ![6, 10, 11].includes(s.type)).map(s => ({ at: cum[s.way_points[0]], type: s.type }));
+    return { coords, turns, main: C.mainRoadShare(f.properties.extras) };
   }
 
   /* Renvoie des parcours à la distance demandée, ou un parcours imposé avec son explication */
@@ -140,14 +143,14 @@
     }
     if (end) {
       const r = await request([start, end]);
-      const route = { coords: C.mirror(r.coords), main: r.main };
+      const route = C.outAndBack(r);
       return { list: [route], fixed: 'Demi-tour imposé au point R : la distance dépend de ce point.' };
     }
     const offset = Math.random() * 45;
     const jobs = [0, 45, 90, 135, 180, 225, 270, 315].map(a => async f => {
       const r = await request([start, C.destination(start, a + offset, target / 2 * f)]);
       const full = C.length(r.coords) >= target / 2;
-      return { coords: C.mirror(full ? C.cut(r.coords, target / 2) : r.coords), main: r.main };
+      return C.outAndBack(r, target / 2);
     });
     return { list: await C.calibrate(jobs, target, { want }) };
   }
@@ -241,10 +244,24 @@
       item.tabIndex = 0;
       item.innerHTML = `<div class="line"><strong>${fr(r.km)} km</strong><span>↗ ${Math.round(r.up)} m</span></div>
         <p class="sub">${C.difficulty(r.km, r.up)}${r.main >= 0.1 ? `, ${Math.round(r.main * 100)} % de grande route` : ''}${r.estimated ? ', dénivelé estimé' : ''}</p>
-        ${profileSvg(r.alts)}<button type="button">Exporter le GPX</button>`;
+        ${profileSvg(r.alts)}<div class="actions"><button type="button" class="start">Démarrer</button>
+        ${C.isLoop(r.coords) ? '<button type="button" class="turn">Inverser le sens</button>' : ''}
+        <button type="button" class="gpx">GPX</button></div><p class="way"></p>`;
       item.onclick = () => select(i);
       item.onkeydown = e => { if (e.key === 'Enter' && e.target === item) select(i); };
-      item.querySelector('button').onclick = e => { e.stopPropagation(); exportGpx(r); };
+      item.querySelector('.gpx').onclick = e => { e.stopPropagation(); exportGpx(routes[i]); };
+      item.querySelector('.start').onclick = e => { e.stopPropagation(); window.Run.start(routes[i]); };
+      const turn = item.querySelector('.turn');
+      if (turn) turn.onclick = e => {
+        e.stopPropagation();
+        routes[i] = C.reverseRoute(routes[i]);
+        item.querySelector('svg')?.remove();
+        item.querySelector('.actions').insertAdjacentHTML('beforebegin', profileSvg(routes[i].alts));
+        const flipped = item.dataset.flipped !== '1';
+        item.dataset.flipped = flipped ? '1' : '';
+        item.querySelector('.way').textContent = flipped ? 'Sens inversé' : '';
+        select(i);
+      };
       $('results').appendChild(item);
     });
     $('title').textContent = routes.length > 1 ? routes.length + ' parcours' : '1 parcours';
@@ -254,6 +271,7 @@
     select(selected);
   }
 
+  window.Strivi = { map, fr, profileSvg };
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   setKm(km);
   drawPins();

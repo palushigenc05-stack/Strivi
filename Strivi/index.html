@@ -60,6 +60,33 @@
   <p id="status" role="status"></p>
 </main>
 
+<div id="run" hidden>
+  <div id="cue"><svg viewBox="0 0 48 48" aria-hidden="true"><path id="arrow"/></svg><div><p id="cueDist"></p><p id="cueText"></p></div></div>
+  <div id="me" aria-hidden="true"></div>
+  <div id="dash">
+    <div class="stats">
+      <p><b id="done">0,0</b><span>km parcourus</span></p>
+      <p><b id="left">0,0</b><span>km restants</span></p>
+      <p><b id="time">0:00</b><span>temps</span></p>
+    </div>
+    <div id="runProfile"></div>
+    <div class="controls">
+      <button type="button" id="pause">Pause</button>
+      <button type="button" id="pocket">Mode poche</button>
+      <button type="button" id="beep" aria-pressed="false">Bip coupé</button>
+      <button type="button" id="stop">Arrêter</button>
+    </div>
+    <p class="credit">© swisstopo, openrouteservice, OpenStreetMap</p>
+  </div>
+  <div id="black" hidden><p id="blackInfo"></p><button type="button" id="unlock">Maintiens pour sortir</button></div>
+</div>
+
+<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+  <div><h2 id="sheetTitle"></h2><p id="sheetText"></p>
+  <button type="button" id="sheetMain" class="go"></button>
+  <button type="button" id="sheetOther" class="link"></button></div>
+</div>
+
 <div id="welcome" role="dialog" aria-modal="true" aria-labelledby="hello" hidden>
   <form id="keyForm">
     <h1 id="hello">Strivi</h1>
@@ -78,5 +105,6 @@
 <script src="leaflet.js"></script>
 <script src="core.js"></script>
 <script src="app.js"></script>
+<script src="run.js"></script>
 </body>
 </html>
