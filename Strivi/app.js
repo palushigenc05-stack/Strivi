@@ -70,7 +70,7 @@
   }
 
   map.on('click', e => {
-    if (busy) return;
+    if (busy || window.Copy.active()) return;
     const p = [e.latlng.lng, e.latlng.lat];
     if (!start || type === 'loop') start = p; else end = p;
     showForm();
@@ -241,12 +241,16 @@
       item.tabIndex = 0;
       item.innerHTML = `<div class="line"><strong>${fr(r.km)} km</strong><span>↗ ${Math.round(r.up)} m</span></div>
         <p class="sub">${C.difficulty(r.km, r.up)}${r.main >= 0.1 ? `, ${Math.round(r.main * 100)} % de grande route` : ''}${r.estimated ? ', dénivelé estimé' : ''}</p>
-        ${profileSvg(r.alts)}<div class="actions"><a class="plans" href="${C.plansUrl(r.coords)}" target="_blank" rel="noopener">Ouvrir dans Plans</a>
+        ${profileSvg(r.alts)}<div class="actions"><button type="button" class="copy">Recopier dans Plans</button>
         <button type="button" class="turn">Inverser le sens</button><button type="button" class="gpx">GPX</button></div>`;
       item.onclick = () => select(i);
       item.onkeydown = e => { if (e.key === 'Enter' && e.target === item) select(i); };
       item.querySelector('.gpx').onclick = e => { e.stopPropagation(); exportGpx(routes[i]); };
-      item.querySelector('.plans').onclick = e => e.stopPropagation();
+      item.querySelector('.copy').onclick = e => {
+        e.stopPropagation();
+        select(i);
+        window.Copy.start(routes[i], type, lines, () => select(i));
+      };
       const loop = C.meters(r.coords[0], r.coords[r.coords.length - 1]) < 60 && type === 'loop';
       const turn = item.querySelector('.turn');
       if (!loop) turn.remove();
@@ -254,7 +258,6 @@
         e.stopPropagation();
         const cur = routes[i];
         routes[i] = { ...cur, coords: cur.coords.slice().reverse(), alts: (cur.alts || []).slice().reverse() };
-        item.querySelector('.plans').href = C.plansUrl(routes[i].coords);
         item.querySelector('svg')?.remove();
         item.querySelector('.actions').insertAdjacentHTML('beforebegin', profileSvg(routes[i].alts));
         turn.textContent = turn.textContent === 'Sens inversé' ? 'Inverser le sens' : 'Sens inversé';
@@ -269,6 +272,7 @@
     select(selected);
   }
 
+  window.Strivi = { map, fr };
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   setKm(km);
   drawPins();

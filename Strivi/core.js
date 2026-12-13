@@ -125,24 +125,42 @@
     if (!found.length && failure) throw failure;
     return found;
   }
-  /* Lien Plans : des étapes régulières le long du tracé, en nombre pair pour garder le point du milieu */
-  function plansUrl(coords, max = 12) {
-    const total = length(coords);
-    const parts = Math.min(max, Math.max(6, 2 * Math.round(total / 1600)));
-    const stops = [];
-    let done = 0, next = 1;
-    for (let i = 1; i < coords.length && next < parts; i++) {
-      const a = coords[i - 1], b = coords[i], d = meters(a, b);
-      while (next < parts && done + d >= total * next / parts) {
-        const t = d ? (total * next / parts - done) / d : 0;
-        stops.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
-        next++;
-      }
-      done += d;
+  /* Points à cliquer pour retracer le parcours : les angles du tracé, sans trou de plus de maxGap mètres */
+  function copyPoints(coords, { max = 30, maxGap = 800 } = {}) {
+    const kx = 111320 * Math.cos(rad(coords[0][1])), ky = 110540;
+    const xy = coords.map(c => [c[0] * kx, c[1] * ky]), cum = [0];
+    for (let i = 1; i < coords.length; i++) cum.push(cum[i - 1] + meters(coords[i - 1], coords[i]));
+    function off(p, a, b) {
+      const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy;
+      const t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l)) : 0;
+      return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
     }
-    const at = p => p[1].toFixed(5) + ',' + p[0].toFixed(5);
-    return 'https://maps.apple.com/directions?' + stops.map(p => 'waypoint=' + at(p)).join('&') +
-      '&destination=' + at(coords[coords.length - 1]) + '&mode=walking';
+    function pick(tolerance) {
+      const keep = new Set([0, coords.length - 1]), todo = [[0, coords.length - 1]];
+      while (todo.length) {
+        const [i, j] = todo.pop();
+        let far = 0, at = -1;
+        for (let k = i + 1; k < j; k++) { const d = off(xy[k], xy[i], xy[j]); if (d > far) { far = d; at = k; } }
+        if (far > tolerance) { keep.add(at); todo.push([i, at], [at, j]); }
+      }
+      const out = [0];
+      [...keep].sort((a, b) => a - b).slice(1).forEach(j => {
+        let i = out[out.length - 1];
+        while (cum[j] - cum[i] > maxGap) {
+          const goal = cum[i] + Math.min(maxGap, (cum[j] - cum[i]) / 2);
+          let k = i + 1;
+          while (k < j && cum[k] < goal) k++;
+          if (k >= j) break;
+          out.push(k);
+          i = k;
+        }
+        if (j === coords.length - 1 || cum[j] - cum[out[out.length - 1]] > 40) out.push(j);
+      });
+      return out;
+    }
+    let tolerance = 30, found = pick(tolerance);
+    while (found.length > max && tolerance < 250) found = pick(tolerance *= 1.25);
+    return found;
   }
 
   function gpx(name, coords, alts) {
@@ -152,6 +170,6 @@
     }).join('\n');
     return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Strivi" xmlns="http://www.topografix.com/GPX/1/1">\n<trk><name>${name}</name><trkseg>\n${pts}\n</trkseg></trk>\n</gpx>\n`;
   }
-  const api = { meters, length, cut, mirror, ascent, destination, viaPoint, toLV95, sample, mainRoadShare, relief, difficulty, score, offBy, distinct, calibrate, gpx, plansUrl };
+  const api = { meters, length, cut, mirror, ascent, destination, viaPoint, toLV95, sample, mainRoadShare, relief, difficulty, score, offBy, distinct, calibrate, gpx, copyPoints };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

@@ -60,6 +60,17 @@
   <p id="status" role="status"></p>
 </main>
 
+<div id="copy" hidden>
+  <p id="copyTitle" aria-live="polite"></p>
+  <p id="copyText"></p>
+  <div>
+    <button type="button" id="copyPrev">Précédent</button>
+    <button type="button" id="copyAll">Vue d'ensemble</button>
+    <button type="button" id="copyNext" class="main">Suivant</button>
+  </div>
+  <button type="button" id="copyClose" class="link">Fermer</button>
+</div>
+
 <div id="welcome" role="dialog" aria-modal="true" aria-labelledby="hello" hidden>
   <form id="keyForm">
     <h1 id="hello">Strivi</h1>
@@ -78,5 +89,6 @@
 <script src="leaflet.js"></script>
 <script src="core.js"></script>
 <script src="app.js"></script>
+<script src="copy.js"></script>
 </body>
 </html>
