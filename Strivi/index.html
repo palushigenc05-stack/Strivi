@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Strivi</title>
-<meta name="theme-color" content="#1f4d3a">
+<meta name="theme-color" content="#ffcc00">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Strivi">
 <link rel="manifest" href="manifest.webmanifest">
@@ -15,47 +15,66 @@
 </head>
 <body>
 <div id="map"></div>
+<p id="help" class="bubble" role="status">Touche la carte pour placer le départ</p>
+
 <main id="panel">
-  <header>
-    <h1>Strivi</h1>
-    <button id="btnSettings" type="button">Réglages</button>
-  </header>
-
-  <section id="settings" hidden>
-    <label for="key">Clé openrouteservice (gratuite)</label>
-    <input id="key" type="password" autocomplete="off" placeholder="Colle ta clé ici">
-    <p class="hint"><a href="https://account.heigit.org" target="_blank" rel="noopener">Créer une clé sur account.heigit.org</a>. Elle reste sur cet appareil.</p>
-    <label for="pace">Ton allure (minutes:secondes par km)</label>
-    <input id="pace" type="text" inputmode="numeric" value="5:30">
-    <button id="btnSave" type="button" class="secondary">Enregistrer</button>
-  </section>
-
   <section id="form">
     <div class="seg" id="type" role="group" aria-label="Type de parcours">
-      <button type="button" data-v="loop" class="on">Boucle</button>
-      <button type="button" data-v="oneway">Aller simple</button>
-      <button type="button" data-v="outback">Aller-retour</button>
+      <button type="button" data-v="loop" aria-pressed="true">Boucle</button>
+      <button type="button" data-v="oneway" aria-pressed="false">Aller simple</button>
+      <button type="button" data-v="outback" aria-pressed="false">Aller-retour</button>
     </div>
 
-    <label for="dist">Distance : <output id="distOut">10</output> km</label>
-    <input id="dist" type="range" min="3" max="30" step="0.5" value="10">
+    <div class="stepper">
+      <button type="button" id="less" aria-label="Un kilomètre de moins">−</button>
+      <p aria-live="polite"><output id="distOut">10</output><span>km</span></p>
+      <button type="button" id="more" aria-label="Un kilomètre de plus">+</button>
+    </div>
+    <div class="chips" id="quick" role="group" aria-label="Distances courantes">
+      <button type="button" data-v="5">5</button>
+      <button type="button" data-v="10">10</button>
+      <button type="button" data-v="15">15</button>
+      <button type="button" data-v="21">21</button>
+      <button type="button" data-v="30">30</button>
+    </div>
 
-    <span class="label">Relief</span>
     <div class="seg" id="relief" role="group" aria-label="Relief">
-      <button type="button" data-v="any" class="on">Libre</button>
-      <button type="button" data-v="flat">Plat</button>
-      <button type="button" data-v="rolling">Vallonné</button>
-      <button type="button" data-v="hilly">Montagneux</button>
+      <button type="button" data-v="any" aria-pressed="true">Libre</button>
+      <button type="button" data-v="flat" aria-pressed="false">Plat</button>
+      <button type="button" data-v="rolling" aria-pressed="false">Vallonné</button>
+      <button type="button" data-v="hilly" aria-pressed="false">Montagne</button>
     </div>
 
-    <p id="help" class="hint">Touche la carte pour placer le départ.</p>
+    <button id="btnGo" type="button" class="go">Trouver des parcours</button>
     <button id="btnReset" type="button" class="link" hidden>Effacer les points</button>
-    <button id="btnGo" type="button" class="primary">Trouver des parcours</button>
-    <p id="status" role="status"></p>
   </section>
 
-  <section id="results"></section>
+  <section id="found" hidden>
+    <div class="bar">
+      <h2 id="title"></h2>
+      <button type="button" id="back" class="link">Modifier</button>
+    </div>
+    <ol id="results"></ol>
+  </section>
+
+  <p id="status" role="status"></p>
 </main>
+
+<div id="welcome" role="dialog" aria-modal="true" aria-labelledby="hello" hidden>
+  <form id="keyForm">
+    <h1 id="hello">Strivi</h1>
+    <p>Pour calculer les parcours, il te faut une clé gratuite. Tu ne le fais qu'une fois.</p>
+    <ol>
+      <li>Ouvre <a href="https://account.heigit.org" target="_blank" rel="noopener">account.heigit.org</a> et crée un compte.</li>
+      <li>Copie ta clé (« API key ») depuis ton tableau de bord.</li>
+      <li>Colle-la ci-dessous.</li>
+    </ol>
+    <input id="key" type="password" autocomplete="off" aria-label="Ta clé" placeholder="Ta clé">
+    <p id="keyError" role="alert"></p>
+    <button type="submit" class="go">Commencer</button>
+  </form>
+</div>
+
 <script src="leaflet.js"></script>
 <script src="core.js"></script>
 <script src="app.js"></script>

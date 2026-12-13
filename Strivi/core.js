@@ -44,12 +44,13 @@
     const lo2 = lo + Math.atan2(Math.sin(br) * Math.sin(d) * Math.cos(la), Math.cos(d) - Math.sin(la) * Math.sin(la2));
     return [lo2 * 180 / Math.PI, la2 * 180 / Math.PI];
   }
-  function viaPoint(a, b, total, side) {
-    const c = meters(a, b);
-    const h = Math.sqrt(Math.max(0, (total / 2) ** 2 - (c / 2) ** 2));
+  function viaPoint(a, b, total, angle) {
+    const c = meters(a, b), major = total / 2;
+    const minor = Math.sqrt(Math.max(0, major ** 2 - (c / 2) ** 2));
     const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-    const br = Math.atan2((b[0] - a[0]) * Math.cos(rad(mid[1])), b[1] - a[1]) * 180 / Math.PI;
-    return destination(mid, br + side * 90, h);
+    const axis = Math.atan2((b[0] - a[0]) * Math.cos(rad(mid[1])), b[1] - a[1]) * 180 / Math.PI;
+    const along = major * Math.cos(rad(angle)), across = minor * Math.sin(rad(angle));
+    return destination(mid, axis + Math.atan2(across, along) * 180 / Math.PI, Math.hypot(along, across));
   }
   function toLV95(c) {
     const p = (c[1] * 3600 - 169028.66) / 10000, l = (c[0] * 3600 - 26782.5) / 10000;
@@ -71,16 +72,6 @@
     const effort = km + up / 100;
     return effort < 7 ? 'Facile' : effort < 13 ? 'Modérée' : effort < 22 ? 'Difficile' : 'Très difficile';
   }
-  function parsePace(t) {
-    const m = String(t).trim().match(/^(\d{1,2})(?:[:.'](\d{1,2}))?$/);
-    if (!m || +(m[2] || 0) > 59) return null;
-    const s = +m[1] * 60 + +(m[2] || 0);
-    return s >= 150 && s <= 900 ? s : null;
-  }
-  function duration(km, up, pace) {
-    const min = Math.round((km + up / 100) * pace / 60);
-    return min < 60 ? min + ' min' : Math.floor(min / 60) + ' h ' + String(min % 60).padStart(2, '0');
-  }
   function score(r, targetKm, wanted) {
     let s = targetKm ? Math.abs(r.km - targetKm) / targetKm * 10 : 0;
     const u = r.up / r.km;
@@ -89,18 +80,50 @@
     if (wanted === 'hilly') s -= u / 20;
     return s + r.main * 6;
   }
+  const offBy = (coords, target) => Math.abs(length(coords) / target - 1);
+  function overlap(a, b) {
+    const pa = sample(a, 40), pb = sample(b, 300);
+    return pa.filter(p => pb.some(q => meters(p, q) < 80)).length / pa.length;
+  }
+  const isNew = (route, list) => list.every(o => overlap(route.coords, o.coords) < 0.8);
   function distinct(list, n) {
     const out = [];
     for (const r of list) {
-      const m = sample(r.coords, 9);
-      const same = out.some(o => {
-        const k = sample(o.coords, 9);
-        return m.every((p, i) => k[i] && meters(p, k[i]) < 150);
-      });
-      if (!same) out.push(r);
+      if (isNew(r, out)) out.push(r);
       if (out.length === n) break;
     }
     return out;
+  }
+
+  /* Chaque « job » demande un parcours de longueur ajustable ; on corrige la demande
+     jusqu'à tomber près de la distance voulue, sans dépasser le budget de requêtes. */
+  async function calibrate(jobs, target, { want = 5, budget = 24, wave = 4 } = {}) {
+    const good = [], near = [], queue = jobs.map(run => ({ run, factor: null, tries: 0 }));
+    let used = 0, learned = 0.9, failure = null;
+    while (queue.length && used < budget && good.length < want) {
+      const batch = queue.splice(0, Math.min(wave, budget - used));
+      used += batch.length;
+      const done = await Promise.allSettled(batch.map(j => j.run(j.factor ?? (j.factor = learned))));
+      const retry = [];
+      done.forEach((d, i) => {
+        const job = batch[i];
+        job.tries++;
+        if (d.status === 'rejected') { failure = d.reason; return; }
+        const route = d.value, ratio = length(route.coords) / target, off = Math.abs(ratio - 1);
+        const next = job.factor / ratio;
+        learned = (learned + Math.min(1.6, Math.max(0.4, next))) / 2;
+        if (off <= 0.05) { if (isNew(route, good)) good.push(route); }
+        else {
+          if (off <= 0.1) near.push(route);
+          if (job.tries < 3) { job.factor = next; retry.push(job); }
+        }
+      });
+      if (failure && failure.fatal) break;
+      queue.unshift(...retry);
+    }
+    const found = distinct(good.concat(near.sort((a, b) => offBy(a.coords, target) - offBy(b.coords, target))), Math.max(want, good.length));
+    if (!found.length && failure) throw failure;
+    return found;
   }
   function gpx(name, coords, alts) {
     const pts = coords.map((c, i) => {
@@ -109,6 +132,6 @@
     }).join('\n');
     return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Strivi" xmlns="http://www.topografix.com/GPX/1/1">\n<trk><name>${name}</name><trkseg>\n${pts}\n</trkseg></trk>\n</gpx>\n`;
   }
-  const api = { meters, length, cut, mirror, ascent, destination, viaPoint, toLV95, sample, mainRoadShare, relief, difficulty, parsePace, duration, score, distinct, gpx };
+  const api = { meters, length, cut, mirror, ascent, destination, viaPoint, toLV95, sample, mainRoadShare, relief, difficulty, score, offBy, distinct, calibrate, gpx };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);
